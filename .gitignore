@@ -1,0 +1,19 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# Editors and tools
+.idea/
+.vscode/
+node_modules/
+*.log
+
+# Archives and music files (songs are imported on the device, never committed)
+*.zip
+*.mp3
+*.m4a
+*.aac
+*.flac
+*.wav
+*.ogg
+*.opus

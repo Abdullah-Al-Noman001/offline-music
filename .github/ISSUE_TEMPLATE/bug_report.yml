@@ -1,0 +1,45 @@
+name: Bug report
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: input
+    id: device
+    attributes:
+      label: Device, OS and browser
+      placeholder: iPhone 13, iOS 18.2, installed from Safari / Pixel 7, Android 15, Chrome 131
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: How are you using it?
+      options:
+        - Installed on the Home Screen
+        - In a browser tab
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Import an MP3 from Files
+        2. Lock the phone
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: format
+    attributes:
+      label: Audio format involved (if any)
+      placeholder: MP3 320 kbps with ID3v2.4 tags
+  - type: markdown
+    attributes:
+      value: Please do not attach copyrighted music. Screenshots and screen recordings are welcome.

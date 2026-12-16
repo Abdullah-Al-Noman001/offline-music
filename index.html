@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Offline Music</title>
+<meta name="claude:search" content="An offline music player web app you install on an iPhone home screen. Import songs from the Files app, browse them by song, album, artist and playlist, and play them with lock-screen controls. It looks like a native iOS music app, with a mini player, a full-screen Now Playing view with artwork, and a translucent tab bar.">
+<meta name="description" content="Offline music player for iPhone. Import your own songs and play them without internet.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Offline Music">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f9f9f9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M7 4.8v14.4a1.1 1.1 0 0 0 1.7.94l11.3-7.2a1.1 1.1 0 0 0 0-1.88L8.7 3.86A1.1 1.1 0 0 0 7 4.8z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path fill="currentColor" d="M6.6 3.5h2.8c.8 0 1.1.4 1.1 1.1v14.8c0 .7-.3 1.1-1.1 1.1H6.6c-.8 0-1.1-.4-1.1-1.1V4.6c0-.7.3-1.1 1.1-1.1zm8 0h2.8c.8 0 1.1.4 1.1 1.1v14.8c0 .7-.3 1.1-1.1 1.1h-2.8c-.8 0-1.1-.4-1.1-1.1V4.6c0-.7.3-1.1 1.1-1.1z"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path fill="currentColor" d="M1.5 6.6v10.8a.9.9 0 0 0 1.4.75L11 12.9v4.5a.9.9 0 0 0 1.4.75l8.9-5.4a.9.9 0 0 0 0-1.5l-8.9-5.4a.9.9 0 0 0-1.4.75v4.5L2.9 5.85a.9.9 0 0 0-1.4.75z"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24"><path fill="currentColor" transform="matrix(-1 0 0 1 24 0)" d="M1.5 6.6v10.8a.9.9 0 0 0 1.4.75L11 12.9v4.5a.9.9 0 0 0 1.4.75l8.9-5.4a.9.9 0 0 0 0-1.5l-8.9-5.4a.9.9 0 0 0-1.4.75v4.5L2.9 5.85a.9.9 0 0 0-1.4.75z"/></symbol>
+    <symbol id="i-shuffle" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3 17h2.8c1.9 0 3-.8 4-2.3l3.6-5.4c1-1.5 2.1-2.3 4-2.3H20M17.5 4.5 20 7l-2.5 2.5M3 7h2.8c1.3 0 2.2.4 3 1.2M14.2 15.8c.8.8 1.7 1.2 3 1.2H20M17.5 14.5 20 17l-2.5 2.5"/></symbol>
+    <symbol id="i-repeat" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 11V9.5A3.5 3.5 0 0 1 7.5 6H20M17.5 3.5 20 6l-2.5 2.5M20 13v1.5a3.5 3.5 0 0 1-3.5 3.5H4M6.5 20.5 4 18l2.5-2.5"/></symbol>
+    <symbol id="i-repeat1" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 11V9.5A3.5 3.5 0 0 1 7.5 6H20M17.5 3.5 20 6l-2.5 2.5M20 13v1.5a3.5 3.5 0 0 1-3.5 3.5H4M6.5 20.5 4 18l2.5-2.5M11 10.6l1.5-1v5"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M12 20s-7.3-4.4-9.2-9C1.6 8 3.5 4.5 7 4.5c2 0 3.4 1.1 5 3 1.6-1.9 3-3 5-3 3.5 0 5.4 3.5 4.2 6.5-1.9 4.6-9.2 9-9.2 9z"/></symbol>
+    <symbol id="i-heart-fill" viewBox="0 0 24 24"><path fill="currentColor" d="M12 20.6s-7.6-4.6-9.6-9.4C1.1 7.9 3.2 4 7 4c2 0 3.5 1 5 2.8C13.5 5 15 4 17 4c3.8 0 5.9 3.9 4.6 7.2-2 4.8-9.6 9.4-9.6 9.4z"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></g></symbol>
+    <symbol id="i-more-c" viewBox="0 0 28 28"><circle cx="14" cy="14" r="13" fill="currentColor" opacity=".14"/><g fill="currentColor"><circle cx="8.5" cy="14" r="1.7"/><circle cx="14" cy="14" r="1.7"/><circle cx="19.5" cy="14" r="1.7"/></g></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M12 4.5v15M4.5 12h15"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></g></symbol>
+    <symbol id="i-note" viewBox="0 0 24 24"><path fill="currentColor" d="M19 3.3v11.9a3.3 3.3 0 1 1-2-3V7.4l-7 1.6v8.2a3.3 3.3 0 1 1-2-3V5.6c0-.5.3-.9.8-1l9-2.1c.6-.1 1.2.3 1.2.8z"/></symbol>
+    <symbol id="i-library" viewBox="0 0 24 24"><g fill="currentColor"><rect x="3" y="7" width="18" height="14" rx="2.6"/><rect x="5" y="4" width="14" height="1.8" rx=".9" opacity=".75"/><rect x="7" y="1.5" width="10" height="1.6" rx=".8" opacity=".5"/></g></symbol>
+    <symbol id="i-playlists" viewBox="0 0 24 24"><g fill="currentColor"><rect x="2" y="4" width="12" height="2.2" rx="1.1"/><rect x="2" y="9" width="12" height="2.2" rx="1.1"/><rect x="2" y="14" width="8" height="2.2" rx="1.1"/><path d="M21.5 3.2v12.4a3 3 0 1 1-2-2.8V6.6l-3 .8V5.2l4-1.3c.6-.2 1 .1 1 .5z"/></g></symbol>
+    <symbol id="i-queue" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4" cy="6" r=".6"/><circle cx="4" cy="12" r=".6"/><circle cx="4" cy="18" r=".6"/></g></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M15 4.5 7.5 12l7.5 7.5"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="m5 9 7 7 7-7"/></symbol>
+    <symbol id="i-airplay" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M7 17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path fill="currentColor" d="m12 14 5 6H7z"/></g></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 6.5h16M9.5 6.5V4.8c0-.7.5-1.3 1.3-1.3h2.4c.8 0 1.3.6 1.3 1.3v1.7M6 6.5l1 13c.1.8.7 1.5 1.5 1.5h7c.8 0 1.4-.7 1.5-1.5l1-13"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M4 20h4L19.5 8.5a2.8 2.8 0 0 0-4-4L4 16z"/></symbol>
+    <symbol id="i-playnext" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 6h10M11 12h10M4 18h17"/><path fill="currentColor" d="M3 4.5v7l5-3.5z"/></g></symbol>
+    <symbol id="i-playlast" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h17M4 12h17M11 18h10"/><path fill="currentColor" d="M3 14.5v7l5-3.5z"/></g></symbol>
+    <symbol id="i-addlist" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h12M3 12h12M3 18h7M18 13v8M14 17h8"/></g></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-album" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></g></symbol>
+    <symbol id="i-artist" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path stroke-linecap="round" d="M4.5 20.5c.9-3.8 3.9-6 7.5-6s6.6 2.2 7.5 6"/></g></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 6.5 12 3l4 3.5M8 10H6.5A1.5 1.5 0 0 0 5 11.5v8A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-8a1.5 1.5 0 0 0-1.5-1.5H16"/></g></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="m3.5 17 5-5 4 4 3-3 5 5"/><circle cx="15.5" cy="8.5" r="1.3"/></g></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path stroke-linejoin="round" d="M12 2.8l1.7 2.3 2.8-.6.6 2.8 2.3 1.7-1.2 2.6 1.2 2.6-2.3 1.7-.6 2.8-2.8-.6L12 21.2l-1.7-2.3-2.8.6-.6-2.8-2.3-1.7L5.8 12l-1.2-2.6 2.3-1.7.6-2.8 2.8.6z"/></g></symbol>
+  </defs>
+</svg>
+
+<div id="app">
+  <header id="bar" class="bar">
+    <button id="back" class="back" hidden><svg><use href="#i-back"/></svg><span></span></button>
+    <div id="bar-title" class="bar-title"></div>
+    <div id="bar-actions" class="bar-actions"></div>
+  </header>
+
+  <main id="view" tabindex="-1"></main>
+
+  <div id="mini" class="mini" hidden>
+    <button class="mini-open" data-act="open-np" aria-label="Open Now Playing">
+      <span class="art sm" id="mini-art"></span>
+      <span class="mini-text"><span id="mini-title" class="mini-title"></span><span id="mini-sub" class="mini-sub"></span></span>
+    </button>
+    <button class="ib" data-act="toggle" id="mini-toggle" aria-label="Play"><svg><use href="#i-play"/></svg></button>
+    <button class="ib" data-act="next" aria-label="Next"><svg><use href="#i-next"/></svg></button>
+    <span class="mini-progress"><i id="mini-progress"></i></span>
+  </div>
+
+  <nav id="tabs" class="tabs" aria-label="Sections">
+    <button data-tab="library" class="on"><svg><use href="#i-library"/></svg><span>Library</span></button>
+    <button data-tab="playlists"><svg><use href="#i-playlists"/></svg><span>Playlists</span></button>
+    <button data-tab="search"><svg><use href="#i-search"/></svg><span>Search</span></button>
+  </nav>
+</div>
+
+<section id="np" class="np" aria-label="Now Playing" aria-hidden="true">
+  <div class="np-bg" id="np-bg"></div>
+  <div class="np-inner" id="np-inner">
+    <button class="grabber" data-act="close-np" aria-label="Close Now Playing"><i></i></button>
+    <div class="np-stage" id="np-stage">
+      <div class="np-art-wrap" id="np-art-wrap"><span class="art np-art" id="np-art"></span></div>
+      <div class="np-queue" id="np-queue" hidden></div>
+    </div>
+    <div class="np-meta">
+      <div class="np-text">
+        <div class="np-title" id="np-title"></div>
+        <button class="np-artist" id="np-artist" data-act="np-artist"></button>
+      </div>
+      <button class="ib np-fav" data-act="np-fav" id="np-fav" aria-label="Favorite"><svg><use href="#i-heart"/></svg></button>
+      <button class="ib" data-act="np-more" aria-label="More"><svg><use href="#i-more-c"/></svg></button>
+    </div>
+    <div class="scrub">
+      <input type="range" id="seek" min="0" max="1000" value="0" step="1" aria-label="Position">
+      <div class="times"><span id="t-cur">0:00</span><span id="t-left">-0:00</span></div>
+    </div>
+    <div class="np-controls">
+      <button class="ib xl" data-act="prev" aria-label="Previous"><svg><use href="#i-prev"/></svg></button>
+      <button class="ib xxl" data-act="toggle" id="np-toggle" aria-label="Play"><svg><use href="#i-play"/></svg></button>
+      <button class="ib xl" data-act="next" aria-label="Next"><svg><use href="#i-next"/></svg></button>
+    </div>
+    <div class="np-tools">
+      <button class="ib tool" data-act="shuffle" id="np-shuffle" aria-label="Shuffle"><svg><use href="#i-shuffle"/></svg></button>
+      <button class="ib tool" data-act="repeat" id="np-repeat" aria-label="Repeat"><svg><use href="#i-repeat"/></svg></button>
+      <button class="ib tool" data-act="sleep" id="np-sleep" aria-label="Sleep timer"><svg><use href="#i-moon"/></svg><b id="np-sleep-left"></b></button>
+      <button class="ib tool" data-act="airplay" id="np-airplay" aria-label="AirPlay" hidden><svg><use href="#i-airplay"/></svg></button>
+      <button class="ib tool" data-act="queue" id="np-queue-btn" aria-label="Up Next"><svg><use href="#i-queue"/></svg></button>
+    </div>
+  </div>
+</section>
+
+<div id="sheet" class="sheet" hidden>
+  <div class="scrim" data-act="sheet-close"></div>
+  <div class="sheet-panel" id="sheet-panel" role="dialog" aria-modal="true"></div>
+</div>
+
+<div id="toast" class="toast" hidden><div id="toast-text"></div><div class="toast-bar" id="toast-bar" hidden><i></i></div></div>
+
+<input type="file" id="file" multiple accept="audio/*,.mp3,.m4a,.aac,.mp4,.wav,.flac,.aif,.aiff,.caf,.ogg,.opus,.webm" hidden>
+<input type="file" id="art-file" accept="image/*" hidden>
+<audio id="audio" preload="auto" playsinline x-webkit-airplay="allow"></audio>
+
+<script src="meta.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
