@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.1 - 2026-12-17
+
+- Fixed: tapping **Update** could keep the old version running. New versions now install by themselves (right away when nothing is playing, otherwise with an **Update** button) and never pick up old files from the browser's cache.
+- The app checks for a new version each time it comes back to the screen.
+- **Library & Storage** (gear icon) shows the app version.
+
 ## 1.1.0 - 2026-12-17
 
 - Cover art and song info are now read from Ogg Opus (`.opus`) and Ogg Vorbis (`.ogg`) files, including the `METADATA_BLOCK_PICTURE` and legacy `COVERART` fields used by YouTube downloaders and other tools.

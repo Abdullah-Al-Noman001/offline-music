@@ -1,13 +1,16 @@
 // Offline Music service worker: keeps the app itself available offline and serves stored
 // artwork at real URLs (art/<id>) so the iOS Lock Screen can show it.
-const VERSION = 'om-v3';
+const VERSION = 'om-v4'; // change on every release so phones pick up the new files
 const SHELL = [
   './', './index.html', './app.css', './app.js', './meta.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/icon-maskable-512.png',
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)));
+  // cache: 'reload' skips the browser's HTTP cache, so a new version never stores old files.
+  event.waitUntil(caches.open(VERSION)
+    .then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' }))))
+    .then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {
@@ -60,7 +63,9 @@ self.addEventListener('fetch', (event) => {
     const cache = await caches.open(VERSION);
     const key = req.mode === 'navigate' ? './index.html' : req;
     const cached = await cache.match(key, { ignoreSearch: true });
-    const network = fetch(req).then((res) => {
+    // A navigation request cannot be copied with new options, so fetch its URL instead.
+    const fresh = req.mode === 'navigate' ? new Request(req.url, { cache: 'no-cache' }) : new Request(req, { cache: 'no-cache' });
+    const network = fetch(fresh).then((res) => {
       if (res && res.ok && res.type === 'basic') cache.put(key, res.clone());
       return res;
     }).catch(() => null);

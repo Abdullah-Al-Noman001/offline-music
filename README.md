@@ -129,7 +129,7 @@ Song info and cover art are read from MP3, M4A, FLAC, OGG/Opus (including `.opus
 
 ## Updating the app
 
-After you change any file, edit `sw.js` and increase the number in `const VERSION = 'om-v2';` (for example to `'om-v3'`), then upload or push again. Installed copies download the update in the background and show an **Update** button. Your music and playlists are kept.
+After you change any file, edit `sw.js` and increase the number in `const VERSION = 'om-v4';` (for example to `'om-v5'`), and the version in `APP_VERSION` in `app.js`, then upload or push again. Installed copies download the update by themselves the next time they open and switch to it (if music is playing, they show an **Update** button instead). The version number is shown under the gear icon. Your music and playlists are kept.
 
 ## Project files
 

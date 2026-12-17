@@ -321,6 +321,7 @@
 
   // Bump when the tag reader learns new formats, so songs imported earlier are read again.
   const META_V = 2;
+  const APP_VERSION = '1.1.1';
   // Title and artist from a file name such as "Artist - Title.mp3".
   function nameGuess(fileName) {
     const base = String(fileName || '').replace(/\.[^.]+$/, '');
@@ -1114,6 +1115,7 @@
         <div class="stat"><span>Music size</span><span>${bytes(used)}</span></div>
         ${quota ? `<div class="stat"><span>Space available to the app</span><span>${bytes(quota)}</span></div><div class="meter"><i style="width:${Math.min(100, ((est.usage || 0) / quota) * 100).toFixed(1)}%"></i></div>` : ''}
         <div class="stat"><span>Storage</span><span>${!DB.durable ? 'Temporary (this browser blocks storage)' : persisted ? 'Protected' : 'Standard'}</span></div>
+        <div class="stat"><span>App version</span><span>${APP_VERSION}</span></div>
         <div class="stat"><span>Offline app</span><span>${navigator.serviceWorker && navigator.serviceWorker.controller ? 'Ready' : 'Not available here'}</span></div>
       </div>
       <div class="group">
@@ -1610,16 +1612,21 @@
 
   // ---------------------------------------------------------------- service worker (offline + artwork URLs)
   if ('serviceWorker' in navigator && !framed && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
-    navigator.serviceWorker.register('sw.js').then((reg) => {
-      reg.addEventListener('updatefound', () => {
-        const w = reg.installing;
-        if (!w) return;
-        w.addEventListener('statechange', () => {
-          if (w.state === 'installed' && navigator.serviceWorker.controller) {
-            toast('A new version is ready.', { sticky: true, action: { label: 'Update', fn: () => { saveState(); location.reload(); } } });
-          }
-        });
-      });
+    // A new version takes over as soon as it has downloaded (sw.js calls skipWaiting). Reload right
+    // away unless music is playing; then offer a button so playback is not cut off.
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloading = false;
+    const reloadNow = () => { if (reloading) return; reloading = true; saveState(); location.reload(); };
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || reloading) return;
+      if (audio.paused) reloadNow();
+      else toast('A new version is ready.', { sticky: true, action: { label: 'Update', fn: reloadNow } });
+    });
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
+      // Older versions left a new worker waiting; let it take over.
+      if (reg.waiting) reg.waiting.postMessage('skip-waiting');
+      // Check for a new version whenever the app comes back to the screen.
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
     }).catch(() => { /* offline support unavailable */ });
   }
 
