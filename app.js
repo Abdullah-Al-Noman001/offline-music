@@ -27,7 +27,13 @@
     return m >= 60 ? `${Math.floor(m / 60)} hr ${m % 60} min` : `${m} minute${m === 1 ? '' : 's'}`;
   };
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-  const bytes = (n) => n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : n >= 1e6 ? Math.round(n / 1e6) + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB';
+  const shortDate = (ms) => {
+    if (!ms) return '';
+    const d = new Date(ms), now = new Date();
+    const o = d.getFullYear() === now.getFullYear() ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' };
+    try { return d.toLocaleDateString(undefined, o); } catch (e) { return d.toDateString(); }
+  };
+  const bytes = (n) => n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : n >= 1e8 ? Math.round(n / 1e6) + ' MB' : n >= 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB';
   function hash(str) {
     let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
     for (let i = 0; i < str.length; i++) {
@@ -313,38 +319,78 @@
     toast(r.added ? `Added ${plural(r.added, 'song')}` + (skipped.length ? ` · ${skipped.join(', ')}` : '') : skipped.length ? `Nothing added: ${skipped.join(', ')}` : 'Nothing added', { ms: 4200 });
   }
 
+  // Bump when the tag reader learns new formats, so songs imported earlier are read again.
+  const META_V = 2;
+  // Title and artist from a file name such as "Artist - Title.mp3".
+  function nameGuess(fileName) {
+    const base = String(fileName || '').replace(/\.[^.]+$/, '');
+    const parts = base.split(' - ');
+    if (parts.length >= 2) return { artist: parts[0].trim(), title: parts.slice(1).join(' - ').trim() };
+    return { artist: '', title: base.replace(/_/g, ' ').trim() || 'Untitled' };
+  }
+  // Gives a track artwork: its own picture, or one already saved for the same album.
+  async function attachArt(t, picture) {
+    const key = albumKey(t);
+    if (picture) {
+      const albumArt = key.startsWith('al:') ? 'a' + hash(key) : 't' + t.id;
+      const existing = [...S.tracks.values()].find((x) => x.id !== t.id && x.artId === albumArt);
+      const saved = existing ? { id: existing.artId, color: existing.color } : await saveArt(new Blob([picture.data], { type: picture.mime }), albumArt);
+      if (saved) { t.artId = saved.id; t.color = saved.color; }
+    } else if (key.startsWith('al:')) {
+      const sib = [...S.tracks.values()].find((x) => x.id !== t.id && x.artId && albumKey(x) === key);
+      if (sib) { t.artId = sib.artId; t.color = sib.color; }
+    }
+  }
+  // Reads tags again from songs already in the library (for example .opus files imported before
+  // the app could read them). Only fills in what is missing; never overwrites the user's edits.
+  async function rescanLibrary({ all = false, quiet = true } = {}) {
+    if (!window.AudioTags) return 0;
+    const todo = [...S.tracks.values()].filter((t) => all || (t.metaV || 0) < META_V);
+    let fixed = 0;
+    for (const old of todo) {
+      try {
+        const blob = asBlob(await DB.get('audio', old.id));
+        if (!blob || !S.tracks.has(old.id)) continue;
+        const tags = await window.AudioTags.readTagsFromBlob(blob);
+        const t = { ...S.tracks.get(old.id), metaV: META_V };
+        const guess = nameGuess(t.fileName);
+        let changedInfo = false;
+        const set = (k, v) => { if (v && t[k] !== v) { t[k] = v; changedInfo = true; } };
+        if (tags.title && t.title === guess.title) set('title', tags.title);
+        if (tags.artist && (!t.artist || t.artist === guess.artist)) set('artist', tags.artist);
+        for (const k of ['album', 'albumArtist', 'year', 'genre']) if (!t[k]) set(k, tags[k]);
+        if (!t.trackNo) set('trackNo', tags.trackNo);
+        if (!t.discNo) set('discNo', tags.discNo);
+        if (!t.duration) set('duration', tags.duration);
+        if (!t.artId) { await attachArt(t, tags.picture); if (t.artId) changedInfo = true; }
+        await DB.put('tracks', t.id, t);
+        if (!S.tracks.has(t.id)) continue;
+        S.tracks.set(t.id, t);
+        if (changedInfo) { fixed++; changed(); render(); if (Player.id === t.id) updateNowPlaying(); }
+      } catch (e) { /* leave this song as it is */ }
+    }
+    if (!quiet) toast(fixed ? `Updated ${plural(fixed, 'song')}` : 'Everything is up to date');
+    return fixed;
+  }
+
   async function importOne(file, type) {
-    const buf = await file.arrayBuffer();
-    const tags = window.AudioTags ? window.AudioTags.readTags(buf) : {};
-    const blob = new Blob([buf], { type: type.replace(/^video\//, 'audio/') });
+    const tags = window.AudioTags ? await window.AudioTags.readTagsFromBlob(file) : {};
+    const blob = new Blob([await file.arrayBuffer()], { type: type.replace(/^video\//, 'audio/') });
     const can = document.createElement('audio').canPlayType(blob.type);
     let duration = tags.duration || 0;
     // Formats the browser does not claim to support must prove they load; others only need a duration.
     if (can === '') duration = await probe(blob, duration, true);
     else if (!duration) duration = await probe(blob, 0, false);
-    const base = file.name.replace(/\.[^.]+$/, '');
+    const guess = nameGuess(file.name);
     let title = tags.title, artist = tags.artist;
-    if (!title) {
-      const parts = base.split(' - ');
-      if (parts.length >= 2 && !artist) { artist = parts[0].trim(); title = parts.slice(1).join(' - ').trim(); }
-      else title = base.replace(/_/g, ' ').trim() || 'Untitled';
-    }
+    if (!title) { title = guess.title; if (!artist) artist = guess.artist; }
     const t = {
       id: uid(), title, artist: artist || '', album: tags.album || '', albumArtist: tags.albumArtist || '',
       trackNo: tags.trackNo || 0, discNo: tags.discNo || 0, year: tags.year || '', genre: tags.genre || '',
       duration: duration || tags.duration || 0, size: file.size, type: blob.type, fileName: file.name,
-      addedAt: Date.now(), playCount: 0, lastPlayed: 0, favorite: false, artId: '', color: '',
+      addedAt: Date.now(), playCount: 0, lastPlayed: 0, favorite: false, artId: '', color: '', metaV: META_V,
     };
-    const key = albumKey(t);
-    if (tags.picture) {
-      const albumArt = key.startsWith('al:') ? 'a' + hash(key) : 't' + t.id;
-      const existing = [...S.tracks.values()].find((x) => x.artId === albumArt);
-      const saved = existing ? { id: existing.artId, color: existing.color } : await saveArt(new Blob([tags.picture.data], { type: tags.picture.mime }), albumArt);
-      if (saved) { t.artId = saved.id; t.color = saved.color; }
-    } else if (key.startsWith('al:')) {
-      const sib = [...S.tracks.values()].find((x) => x.artId && albumKey(x) === key);
-      if (sib) { t.artId = sib.artId; t.color = sib.color; }
-    }
+    await attachArt(t, tags.picture);
     await putBlob('audio', t.id, blob);
     await DB.put('tracks', t.id, t);
     S.tracks.set(t.id, t);
@@ -1048,6 +1094,7 @@
     sheetFns = [
       { fn: async () => { const ok = navigator.storage && navigator.storage.persist ? await navigator.storage.persist() : false; toast(ok ? 'Your music is protected from automatic cleanup.' : 'Install the app to your Home Screen so the phone keeps your music.', { ms: 4000 }); } },
       { fn: installApp },
+      { fn: async () => { toast('Reading artwork and song info…'); await rescanLibrary({ all: true, quiet: false }); } },
       { fn: async () => {
         const ok = await ask({ title: 'Delete All Music?', message: `This removes ${plural(S.tracks.size, 'song')} and all playlists from this device.`, ok: 'Delete All', danger: true });
         if (!ok) return;
@@ -1073,7 +1120,8 @@
         ${persisted ? '' : `<button class="act" data-sa="0">Protect My Music${icon('check')}</button>`}
         ${standalone ? '' : `<button class="act" data-sa="1">Install App${icon('share')}</button>`}
       </div>
-      <div class="group"><button class="act danger" data-sa="2">Delete All Music${icon('trash')}</button></div>
+      <div class="group"><button class="act" data-sa="2">Refresh Artwork &amp; Info${icon('image')}</button></div>
+      <div class="group"><button class="act danger" data-sa="3">Delete All Music${icon('trash')}</button></div>
       <div class="group"><button class="act center" data-act="sheet-close">Done</button></div>`);
   }
   async function installApp() {
@@ -1128,7 +1176,9 @@
     if (!t) return '';
     const cur = Player.id === t.id;
     const lead = o.num ? `<span class="n">${cur ? EQ : t.trackNo || '·'}</span>` : artHtml(t.artId, 'sm', cur ? EQ : '');
-    const sub = o.num ? (o.artist && t.artist && t.artist !== o.artist ? esc(t.artist) : '') : esc(t.artist || UNKNOWN_ARTIST) + (o.noAlbum || !t.album ? '' : ' · ' + esc(t.album));
+    const sub = o.num ? (o.artist && t.artist && t.artist !== o.artist ? esc(t.artist) : '')
+      : o.details ? esc(t.artist || UNKNOWN_ARTIST) + ' · ' + bytes(t.size || 0) + ' · ' + shortDate(t.addedAt)
+      : esc(t.artist || UNKNOWN_ARTIST) + (o.noAlbum || !t.album ? '' : ' · ' + esc(t.album));
     return `<li class="row${o.num ? ' num' : ''}${cur ? ' cur' : ''}" data-id="${t.id}" data-play="${list}" data-i="${k}">${lead}
       <span class="txt"><span class="t">${esc(t.title)}${t.favorite ? icon('heart-fill', 'fav-dot') : ''}</span>${sub ? `<span class="s">${sub}</span>` : ''}</span>
       <button class="more" data-act="song-more" data-id="${t.id}" data-ctx="${esc(o.ctx ? o.ctx + ':' + k : list)}" aria-label="More options">${icon('more')}</button></li>`;
@@ -1184,7 +1234,7 @@
         title: 'Songs',
         actions: actBtn('import', 'plus', 'Import songs'),
         html: `<div class="pad"><h1 class="large">Songs</h1>${ids.length ? pills('songs') + `<div class="seg" role="group" aria-label="Sort by">${seg}</div>` : ''}</div>`
-          + (ids.length ? songRows(ids, 'songs') + `<div class="foot">${plural(ids.length, 'song')}</div>` : emptyLibrary()),
+          + (ids.length ? songRows(ids, 'songs', { details: prefs.sort === 'added' }) + `<div class="foot">${plural(ids.length, 'song')}</div>` : emptyLibrary()),
       };
     },
     albums() {
@@ -1587,6 +1637,7 @@
     render();
     restoreState();
     updateNowPlaying();
+    rescanLibrary();
     if (!DB.durable) toast('This browser is blocking storage, so songs will only last until you close the page.', { ms: 6000 });
   })();
 

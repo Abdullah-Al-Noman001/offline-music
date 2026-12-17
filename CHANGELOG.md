@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0 - 2026-12-17
+
+- Cover art and song info are now read from Ogg Opus (`.opus`) and Ogg Vorbis (`.ogg`) files, including the `METADATA_BLOCK_PICTURE` and legacy `COVERART` fields used by YouTube downloaders and other tools.
+- Songs imported before this update are scanned again automatically, so they get their covers without re-importing. Your own edits to titles and artists are kept.
+- New **Refresh Artwork & Info** in Library & Storage (gear icon).
+- Songs sorted by **Recent** show size and date added.
+- Tags are read from only the start and end of each file, so large files import with less memory.
+
 ## 1.0.0 - 2026-12-16
 
 First release of the Offline Music web app.

@@ -37,7 +37,8 @@ No App Store, no Play Store, no sideloading, and it never expires.
 - **Now Playing** screen with big artwork, a background coloured from the cover, seek bar, shuffle, repeat (all or one), **sleep timer**, **Up Next** queue and swipe down to close.
 - **Lock Screen and notification controls**: title, artist, artwork, play/pause, previous/next and seeking, on iPhone (Lock Screen and Control Center) and Android (media notification).
 - **Playlists** plus smart playlists: Favourite Songs, Recently Added, Recently Played, Most Played.
-- Play Next, Add to Queue, favourites, **edit song info and artwork**, delete, duplicate detection and a storage overview.
+- Play Next, Add to Queue, favourites, **edit song info and artwork**, delete, duplicate detection and a storage overview with **Refresh Artwork & Info** (re-reads covers and tags from songs already in the library).
+- **Recent** sort in Songs shows each song's size and the date it was added.
 - **Works fully offline** after the first visit, and remembers what you were playing.
 - Light and dark mode, Android back button support, AirPlay button on Apple devices.
 
@@ -124,7 +125,7 @@ Tap the **gear** icon to see how much space your music uses, and tap **Protect M
 | AIFF | Yes | No |
 | OGG / Opus | Only on recent iOS versions | Yes |
 
-Song info and cover art are read from MP3, M4A, FLAC and WAV files. Files the phone can't play are skipped during import with a message. Purchased or streamed songs protected by DRM (for example Apple Music or Spotify downloads) cannot be played by any web app.
+Song info and cover art are read from MP3, M4A, FLAC, OGG/Opus (including `.opus` files saved from YouTube and WhatsApp) and WAV files. Songs with no embedded info get their title and artist from the file name ("Artist - Title.opus"). Files the phone can't play are skipped during import with a message. Purchased or streamed songs protected by DRM (for example Apple Music or Spotify downloads) cannot be played by any web app.
 
 ## Updating the app
 
