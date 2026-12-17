@@ -321,7 +321,7 @@
 
   // Bump when the tag reader learns new formats, so songs imported earlier are read again.
   const META_V = 2;
-  const APP_VERSION = '1.1.1';
+  const APP_VERSION = '1.2.0';
   // Title and artist from a file name such as "Artist - Title.mp3".
   function nameGuess(fileName) {
     const base = String(fileName || '').replace(/\.[^.]+$/, '');
@@ -347,7 +347,7 @@
   async function rescanLibrary({ all = false, quiet = true } = {}) {
     if (!window.AudioTags) return 0;
     const todo = [...S.tracks.values()].filter((t) => all || (t.metaV || 0) < META_V);
-    let fixed = 0;
+    let fixed = 0, noCover = 0, badCover = 0;
     for (const old of todo) {
       try {
         const blob = asBlob(await DB.get('audio', old.id));
@@ -363,14 +363,24 @@
         if (!t.trackNo) set('trackNo', tags.trackNo);
         if (!t.discNo) set('discNo', tags.discNo);
         if (!t.duration) set('duration', tags.duration);
-        if (!t.artId) { await attachArt(t, tags.picture); if (t.artId) changedInfo = true; }
+        if (!t.artId) {
+          await attachArt(t, tags.picture);
+          if (t.artId) changedInfo = true;
+          else if (tags.picture) badCover++;
+          else noCover++;
+        }
         await DB.put('tracks', t.id, t);
         if (!S.tracks.has(t.id)) continue;
         S.tracks.set(t.id, t);
         if (changedInfo) { fixed++; changed(); render(); if (Player.id === t.id) updateNowPlaying(); }
       } catch (e) { /* leave this song as it is */ }
     }
-    if (!quiet) toast(fixed ? `Updated ${plural(fixed, 'song')}` : 'Everything is up to date');
+    if (!quiet) {
+      const parts = [fixed ? `Updated ${plural(fixed, 'song')}.` : 'Everything is up to date.'];
+      if (noCover) parts.push(`${plural(noCover, 'song')} ${noCover === 1 ? 'has' : 'have'} no cover inside the file.`);
+      if (badCover) parts.push(`${plural(badCover, 'cover')} could not be opened on this device.`);
+      toast(parts.join(' '), { ms: 6000 });
+    }
     return fixed;
   }
 
@@ -400,6 +410,9 @@
 
   // ---------------------------------------------------------------- player
   const audio = $('#audio');
+  // Seeks made by the app or the user, so they are not mistaken for the song looping back to the start.
+  let manualSeekAt = 0;
+  function setTime(x) { manualSeekAt = Date.now(); audio.currentTime = x; }
   const SILENCE = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
   const Player = {
     queue: [], orig: null, i: -1, repeat: 'off', shuffle: false,
@@ -415,6 +428,7 @@
       if (this.unlocked) return;
       this.unlocked = true;
       this.loaded = null;
+      audio.loop = false;
       audio.src = SILENCE;
       const p = audio.play();
       if (p) p.catch(() => {});
@@ -463,9 +477,14 @@
       if (token !== this.token) return;
       this.loaded = id;
       this.counted = false;
+      lastT = 0;
+      // iOS closes the audio session when a song ends with the screen locked, and then does not let
+      // the next song start. Looping keeps the session open; the loop back to 0:00 is caught below
+      // and treated as the end of the song.
+      audio.loop = true;
       audio.src = url;
       if (resumeAt > 0) {
-        const seek = () => { try { audio.currentTime = resumeAt; } catch (e) { /* not seekable yet */ } };
+        const seek = () => { try { setTime(resumeAt); } catch (e) { /* not seekable yet */ } };
         audio.addEventListener('loadedmetadata', seek, { once: true });
       }
       updateNowPlaying();
@@ -514,7 +533,7 @@
     },
     next(auto = false) {
       if (!this.queue.length) return;
-      if (auto && this.repeat === 'one') { audio.currentTime = 0; audio.play().catch(() => {}); return; }
+      if (auto && this.repeat === 'one') { setTime(0); audio.play().catch(() => {}); return; }
       if (auto && this.sleepEnd) { setSleep(0); audio.pause(); return; }
       if (this.i + 1 < this.queue.length) this.i++;
       else if (this.repeat === 'all' || !auto) this.i = 0;
@@ -524,7 +543,7 @@
     prev() {
       if (!this.queue.length) return;
       if (this.loaded !== this.id) { this.load(true); return; }
-      if (audio.currentTime > 3 || this.i === 0) { audio.currentTime = 0; if (audio.paused) audio.play().catch(() => {}); return; }
+      if (audio.currentTime > 3 || this.i === 0) { setTime(0); if (audio.paused) audio.play().catch(() => {}); return; }
       this.i--;
       this.load(true);
     },
@@ -650,7 +669,11 @@
     if (!Number.isFinite(d) || d <= 0) return;
     try { navigator.mediaSession.setPositionState({ duration: d, playbackRate: audio.playbackRate || 1, position: Math.min(audio.currentTime || 0, d) }); } catch (e) { /* ignore */ }
   }
-  if ('mediaSession' in navigator) {
+  // iOS ignores handlers registered before the page is the active "Now Playing" app, and then shows
+  // ±10 s buttons instead of previous/next (headphone double/triple presses do nothing either).
+  // So they are registered again every time playback starts.
+  function bindMediaKeys() {
+    if (!('mediaSession' in navigator)) return;
     const set = (a, fn) => { try { navigator.mediaSession.setActionHandler(a, fn); } catch (e) { /* unsupported action */ } };
     set('play', () => { if (Player.loaded !== Player.id) Player.load(true); else audio.play().catch(() => {}); });
     set('pause', () => audio.pause());
@@ -658,12 +681,21 @@
     set('previoustrack', () => Player.prev());
     set('nexttrack', () => Player.next());
     set('seekto', (d) => {
+      manualSeekAt = Date.now();
       if (d.fastSeek && 'fastSeek' in audio) audio.fastSeek(d.seekTime);
-      else audio.currentTime = d.seekTime;
+      else setTime(d.seekTime);
       positionState();
     });
-    // No seekforward/seekbackward handlers: iOS would then show ±10s buttons instead of previous/next track.
+    // iOS shows either ±10 s buttons or previous/next, never both: clear the seek actions.
+    set('seekforward', null);
+    set('seekbackward', null);
   }
+  bindMediaKeys();
+  audio.addEventListener('playing', () => {
+    if (audio.src === SILENCE || !Player.track) return;
+    bindMediaKeys();
+    positionState();
+  });
 
   // ---------------------------------------------------------------- sleep timer
   let sleepTimer = 0;
@@ -714,6 +746,23 @@
     if (audio.src === SILENCE || Player.loaded !== Player.id) return;
     Player.next(true);
   });
+  // Because songs loop (see Player.load), the end of a song shows up as a jump from the end back to
+  // the start that nobody asked for. Timers and timeupdate are slowed down with the screen locked,
+  // so allow a few seconds of slack.
+  let lastT = 0;
+  function checkLoop() {
+    if (audio.src === SILENCE || Player.loaded !== Player.id || !Player.track) return;
+    const d = audio.duration, ct = audio.currentTime;
+    if (!(Number.isFinite(d) && d > 0)) return;
+    const wrapped = lastT > Math.max(d - 6, d * 0.5) && ct < Math.min(3, d * 0.3) && Date.now() - manualSeekAt > 1500;
+    lastT = ct;
+    if (!wrapped) return;
+    lastT = 0;
+    if (Player.repeat === 'one') { Player.counted = false; return; }
+    Player.next(true);
+  }
+  audio.addEventListener('seeking', checkLoop);
+  audio.addEventListener('timeupdate', checkLoop);
   audio.addEventListener('error', () => {
     if (!audio.getAttribute('src') || audio.src === SILENCE || !Player.track || Player.loaded !== Player.id) return;
     toast(`Can't play “${Player.track.title}” on this device.`);
@@ -841,7 +890,7 @@
   });
   seek.addEventListener('change', () => {
     const d = audio.duration;
-    if (Number.isFinite(d) && d > 0) audio.currentTime = (seek.value / 1000) * d;
+    if (Number.isFinite(d) && d > 0) setTime((seek.value / 1000) * d);
     seeking = false;
     positionState();
     saveState();
@@ -1600,8 +1649,8 @@
     if (e.key === ' ') { e.preventDefault(); Player.toggle(); }
     else if (e.key === 'ArrowRight' && e.shiftKey) Player.next();
     else if (e.key === 'ArrowLeft' && e.shiftKey) Player.prev();
-    else if (e.key === 'ArrowRight' && audio.duration) audio.currentTime = Math.min(audio.duration, audio.currentTime + 10);
-    else if (e.key === 'ArrowLeft' && audio.duration) audio.currentTime = Math.max(0, audio.currentTime - 10);
+    else if (e.key === 'ArrowRight' && audio.duration) setTime(Math.min(audio.duration, audio.currentTime + 10));
+    else if (e.key === 'ArrowLeft' && audio.duration) setTime(Math.max(0, audio.currentTime - 10));
     else if (e.key === 'Escape') { if (!sheet.hidden) closeSheet(); else closeNP(); }
   });
 

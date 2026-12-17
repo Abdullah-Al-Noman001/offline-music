@@ -1,6 +1,6 @@
 // Offline Music service worker: keeps the app itself available offline and serves stored
 // artwork at real URLs (art/<id>) so the iOS Lock Screen can show it.
-const VERSION = 'om-v4'; // change on every release so phones pick up the new files
+const VERSION = 'om-v5'; // change on every release so phones pick up the new files
 const SHELL = [
   './', './index.html', './app.css', './app.js', './meta.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/icon-maskable-512.png',
